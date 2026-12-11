@@ -173,9 +173,25 @@
 # Rule: 140563
 2026-12-11T13:35:17.177Z esxi01.example.com vobd[1048888]:  The event ([esx.problem.vmsyslogd.remote.failure] The host "192.0.2.8:514" has become unreachable.  Remote logging to this host has stopped.) was sent immediately to hostd;
 
-# ESXi vobd: esx.audit.ssh.enabled (synthetic: documented ID, real line structure)
+# ESXi vobd: SSH enabled (real)
 # Rule: 140551
-2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.ssh.enabled] SSH access has been enabled.
+2026-12-11T18:29:41.224Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1812316281728us: [esx.audit.ssh.enabled] SSH access has been enabled.
+
+# ESXi vobd: SSH disabled (real)
+# Rule: 140564
+2026-12-11T18:29:36.100Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1812311157280us: [esx.audit.ssh.disabled] SSH access has been disabled.
+
+# ESXi vobd: lower-layer vob.user copy of SSH enabled, archived only (real)
+# Rule: 140550
+2026-12-11T18:29:41.224Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1812316281555us: [vob.user.ssh.enabled] SSH access has been enabled
+
+# vCenter: host SSH enabled, relayed as EventEx (real)
+# Rule: 140017
+1 2026-12-11T13:29:41.294221-05:00 vcsa01 vpxd 6119 - -  Event [369766] [1-1] [2026-12-11T18:29:41.229586Z] [vim.event.EventEx] [info] [] [Datacenter01] [369766] [SSH access has been enabled.]
+
+# vCenter: host SSH disabled, relayed as EventEx, no specific rule (real)
+# Rule: 140000
+1 2026-12-11T13:29:36.153282-05:00 vcsa01 vpxd 6119 - -  Event [369764] [1-1] [2026-12-11T18:29:36.104515Z] [vim.event.EventEx] [info] [] [Datacenter01] [369764] [SSH access has been disabled.]
 
 # ESXi vobd: esx.audit.shell.enabled (synthetic: documented ID, real line structure)
 # Rule: 140552

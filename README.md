@@ -75,6 +75,7 @@ Synthetic rules match on the event type or ID, never on message wording.
 | 140014 | 3 | Host entered or left maintenance mode | untested |
 | 140015 | 2 | NFC copy (backups, OVF export, datastore downloads) | real |
 | 140016 | 2 | User-logged event (GeneralUserEvent) | real |
+| 140017 | 5 | Host SSH enabled, relayed by vCenter (no host name; for vCenter-only forwarding) | real |
 
 ### vCenter: SSO and REST API
 
@@ -107,7 +108,7 @@ Synthetic rules match on the event type or ID, never on message wording.
 | Rule | Level | vob ID | Status |
 |---|---|---|---|
 | 140550 | 0 | Any vobd event (base; also the lower-layer `vob.*` copies) | real |
-| 140551 | 8 | `esx.audit.ssh.enabled` | synthetic |
+| 140551 | 8 | `esx.audit.ssh.enabled` | real |
 | 140552 | 8 | `esx.audit.shell.enabled` | synthetic |
 | 140553 | 8 | `esx.audit.lockdownmode.disabled` / `.exceptions.changed` | synthetic |
 | 140554 | 10 | `esx.audit.account.locked` | synthetic |
@@ -120,6 +121,7 @@ Synthetic rules match on the event type or ID, never on message wording.
 | 140561 | 8 | `esx.audit.dcui.login.passwd.changed` | synthetic |
 | 140562 | 5 | `esx.audit.host.stop.reboot` / `.shutdown` | synthetic |
 | 140563 | 0 | vobd's duplicate "sent immediately to hostd" copy | real |
+| 140564 | 3 | `esx.audit.ssh.disabled` | real |
 | 140600 | 3 | ESXi Shell / SSH command (`shell` program) | synthetic |
 
 If you can capture real lines for the synthetic rules, pull requests with sanitized samples are welcome.
@@ -131,7 +133,7 @@ If you can capture real lines for the synthetic rules, pull requests with saniti
 - **Split events.** vpxd splits long events into parts (`[1-2]`, `[2-2]`); only part 1 is decoded.
 - **EventEx lines carry the message but not the extended event type ID.** That's why the NFC rule matches the message text.
 - **Level-0 siblings run first.** Wazuh evaluated a level-0 sibling rule ahead of a higher-level one regardless of file order (seen with 140151/140153). Exclusions therefore name what they exclude.
-- **Tune locally.** Put environment-specific silencing (a backup server's login address, a monitoring account) in your own rules file, as a child of these rules with your own IDs. Don't edit these files. For example:
+- **Tune locally.** Put environment-specific silencing (a backup server's login address, a monitoring account) in your own rules file, as a child of these rules with your own IDs. Don't edit these files. Name the file so it sorts after `vsphere8_rules.xml` (for example `vsphere8_tuning_local.xml`): Wazuh loads rule files in name order, and a rule whose `if_sid` parent isn't loaded yet is dropped with only a warning (7617), which `analysisd -t` doesn't treat as a failure. For example:
 
   ```xml
   <rule id="100910" level="0">

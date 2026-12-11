@@ -132,6 +132,17 @@
     <description>vCenter: user-logged event by $(srcuser): $(vc_message)</description>
   </rule>
 
+  <!-- vCenter relays a host's SSH change as EventEx with no host name. Level 5
+       so environments that forward only vCenter still see it, without matching
+       the host's own level-8 alert (140551) at full weight. -->
+  <rule id="140017" level="5">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.EventEx$</field>
+    <field name="vc_message" type="pcre2">^SSH access has been enabled\.$</field>
+    <description>vCenter: SSH enabled on a host in $(vc_datacenter)</description>
+    <mitre><id>T1021.004</id></mitre>
+  </rule>
+
   <!-- ================================================================
        vCenter 8: SSO audit events
        ================================================================ -->
@@ -296,6 +307,12 @@
     <field name="esxi_vob_id" type="pcre2">^esx\.audit\.ssh\.enabled$</field>
     <description>ESXi: SSH enabled</description>
     <mitre><id>T1021.004</id></mitre>
+  </rule>
+
+  <rule id="140564" level="3">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.ssh\.disabled$</field>
+    <description>ESXi: SSH disabled</description>
   </rule>
 
   <rule id="140552" level="8">
