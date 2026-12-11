@@ -1,0 +1,222 @@
+# vSphere 8 sample lines for wazuh-logtest. Run: sudo ./tests/run-samples.sh tests/v8/sample_logs.txt
+#
+# "real" lines were captured from vCenter 8.0 and ESXi 8.0.3 through syslog and sanitized
+# (RFC 5737 addresses, example host/VM names, zeroed UUIDs and operation IDs).
+# "synthetic" lines use a real line's exact structure with an event type or ID from
+# VMware's documentation that the test lab didn't produce; their message text is
+# approximate, so rules for them match on the event type/ID, not the text.
+# "# Session" blocks run in one logtest session so frequency rules can count.
+
+# vCenter: admin login (real)
+# Rule: 140001
+1 2026-12-11T12:15:25.582241-05:00 vcsa01 vpxd 6119 - -  Event [369623] [1-1] [2026-12-11T17:15:25.58027Z] [vim.event.UserLoginSessionEvent] [info] [VSPHERE.LOCAL\Administrator] [] [369623] [User VSPHERE.LOCAL\Administrator@192.0.2.31 logged in as ]
+
+# vCenter: logout (real)
+# Rule: 140003
+1 2026-12-11T12:15:26.473566-05:00 vcsa01 vpxd 6119 - -  Event [369624] [1-1] [2026-12-11T17:15:26.468403Z] [vim.event.UserLogoutSessionEvent] [info] [VSPHERE.LOCAL\Administrator] [] [369624] [User VSPHERE.LOCAL\Administrator@192.0.2.31 logged out (login time: Friday, 11 December, 2026 05:15:25 PM, number of API invocations: 3, user agent: )]
+
+# vCenter: solution user login (real line, service-account name)
+# Rule: 140002
+1 2026-12-11T12:15:25.582241-05:00 vcsa01 vpxd 6119 - -  Event [369623] [1-1] [2026-12-11T17:15:25.58027Z] [vim.event.UserLoginSessionEvent] [info] [VSPHERE.LOCAL\vmware-vsm-00000000-0000-0000-0000-000000000000] [] [369623] [User VSPHERE.LOCAL\vmware-vsm-00000000-0000-0000-0000-000000000000@192.0.2.31 logged in as ]
+
+# vCenter: failed SDK login (real)
+# Rule: 140004
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+
+# vCenter: failed SDK login to a managed host, relayed by vCenter (real)
+# Rule: 140004
+1 2026-12-11T12:14:05.888235-05:00 vcsa01 vpxd 6119 - -  Event [369611] [1-1] [2026-12-11T17:13:46.45984Z] [vim.event.BadUsernameSessionEvent] [error] [baduser] [Datacenter01] [369611] [Cannot login baduser@192.0.2.10]
+
+# vCenter: 5 failed logins from one address (real line x5)
+# Rule: 140005
+# Session: 140005
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [2026-12-11T17:13:41.068651Z] [vim.event.BadUsernameSessionEvent] [error] [baduser@vsphere.local] [] [369608] [Cannot login baduser@vsphere.local@192.0.2.10]
+
+# vCenter: role updated (real)
+# Rule: 140006
+1 2026-12-11T12:14:30.473531-05:00 vcsa01 vpxd 6119 - -  Event [369614] [1-1] [2026-12-11T17:14:30.466635Z] [vim.event.RoleUpdatedEvent] [info] [VSPHERE.LOCAL\Administrator] [] [369614] [Role modified.  
+
+# vCenter: role removed (real)
+# Rule: 140006
+1 2026-12-11T12:14:32.535533-05:00 vcsa01 vpxd 6119 - -  Event [369615] [1-1] [2026-12-11T17:14:32.533765Z] [vim.event.RoleRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [] [369615] [Role test-role removed]
+
+# vCenter: permission added (synthetic, real line structure)
+# Rule: 140006
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369700] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.PermissionAddedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369700] [Permission created for VSPHERE.LOCAL\attacker on Datacenter01, role is Administrator, propagation is Enabled]
+
+# vCenter: alarm to Red (real)
+# Rule: 140007
+1 2026-12-11T12:08:05.775979-05:00 vcsa01 vpxd 6119 - -  Event [369579] [1-1] [2026-12-11T17:08:05.773076Z] [vim.event.AlarmStatusChangedEvent] [info] [] [Datacenter01] [369579] [Alarm 'Host memory usage' on esxi01.example.com changed from Green to Red]
+
+# vCenter: task event, no specific rule (real)
+# Rule: 140000
+1 2026-12-11T12:14:00.002007-05:00 vcsa01 vpxd 6119 - -  Event [369610] [1-1] [2026-12-11T17:13:59.999127Z] [vim.event.TaskEvent] [info] [com.vmware.vsan.health] [Datacenter01] [369610] [Task: Validate the cluster specification]
+
+# vCenter: NFC download (real)
+# Rule: 140015
+1 2026-12-11T12:11:05.842378-05:00 vcsa01 vpxd 6119 - -  Event [369595] [1-1] [2026-12-11T17:10:56.828302Z] [vim.event.EventEx] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369595] [NFC operation 'Download' for path '[vsanDatastore] 00000000-0000-0000-0000-000000000000/vm-app01.nvram' was initiated from '192.0.2.31' and completed with status 'Success']
+
+# vCenter: DRS migration, no specific rule (real)
+# Rule: 140000
+1 2026-12-11T12:03:06.318782-05:00 vcsa01 vpxd 6119 - -  Event [369554] [1-1] [2026-12-11T17:03:06.315339Z] [vim.event.DrsVmMigratedEvent] [info] [] [Datacenter01] [369549] [DRS migrated vm-ipam01 from esxi03.example.com to esxi01.example.com in cluster Cluster01 in Datacenter01]
+
+# vCenter: VM removed (synthetic)
+# Rule: 140008
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369701] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369701] [Removed vm-app01 on esxi01.example.com from Datacenter01]
+
+# vCenter: 5 VMs removed in 10 minutes (synthetic x5)
+# Rule: 140012
+# Session: 140012
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369702] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369702] [Removed vm-0 on esxi01.example.com from Datacenter01]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369703] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369703] [Removed vm-1 on esxi01.example.com from Datacenter01]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369704] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369704] [Removed vm-2 on esxi01.example.com from Datacenter01]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369705] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369705] [Removed vm-3 on esxi01.example.com from Datacenter01]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369706] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369706] [Removed vm-4 on esxi01.example.com from Datacenter01]
+
+# vCenter: 5 VMs powered off in 5 minutes (synthetic x5)
+# Rule: 140011
+# Session: 140011
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369710] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmPoweredOffEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369710] [vm-0 on esxi01.example.com in Datacenter01 is powered off]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369711] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmPoweredOffEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369711] [vm-1 on esxi01.example.com in Datacenter01 is powered off]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369712] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmPoweredOffEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369712] [vm-2 on esxi01.example.com in Datacenter01 is powered off]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369713] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmPoweredOffEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369713] [vm-3 on esxi01.example.com in Datacenter01 is powered off]
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369714] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.VmPoweredOffEvent] [info] [VSPHERE.LOCAL\Administrator] [Datacenter01] [369714] [vm-4 on esxi01.example.com in Datacenter01 is powered off]
+
+# vCenter: host connection lost (synthetic)
+# Rule: 140013
+1 2026-12-11T12:20:00.000000-05:00 vcsa01 vpxd 6119 - -  Event [369720] [1-1] [2026-12-11T17:20:00.000000Z] [vim.event.HostConnectionLostEvent] [error] [] [Datacenter01] [369720] [Host esxi01.example.com in Datacenter01 is not responding]
+
+# vCenter SSO: failed login (real)
+# Rule: 140101
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+
+# vCenter SSO: 5 failed logins for one user (real line x5)
+# Rule: 140102
+# Session: 140102
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+1 2026-12-11T12:13:41.066220-05:00 vcsa01 sso-identity-sts - - - 2026-12-11T17:13:41.063Z INFO sts[86:tomcat-http--48] [CorId=00000000-0000-0000-0000-000000000000] [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[VMware Identity Server], tenant=[vsphere.local], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[VMEVENT_CATEGORY_STS], text=[Failed to authenticate principal [baduser@vsphere.local]. Login failed], detailText=[Login failed], corelationId=[00000000-0000-0000-0000-000000000000], timestamp=[1797009221063]
+
+# vCenter REST: failed API login (real)
+# Rule: 140151
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+
+# vCenter REST: 5 failed API logins from one address (real line x5)
+# Rule: 140152
+# Session: 140152
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "POST /api/session HTTP/1.1" 401 46 "-" "curl/8.14.1" 64
+
+# vCenter REST: other client error, routine (real line, path and status changed)
+# Rule: 140153
+1 2026-12-11T12:11:56.522863-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:11:56.522Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 192.0.2.10 - - [11/Dec/2026:17:11:56 +0000] "GET /api/vcenter/vm/vm-999 HTTP/1.1" 404 46 "-" "curl/8.14.1" 64
+
+# vCenter REST: POST by vCenter's own services, routine (real)
+# Rule: 140154
+1 2026-12-11T12:28:15.565504-05:00 vcsa01 vapi-endpoint-access - - - 2026-12-11T17:28:15.565Z | vAPI-I/O dispatcher-1     | 00000000-0000-0000-0000-000000000000 | 127.0.0.1 - - [11/Dec/2026:17:28:15 +0000] "POST /rest/com/vmware/cis/authz/privilege?~action=batch-has-privileges HTTP/1.1" 200 16 "-" "wcpsvc govmomi/0.36.2 (go1.26.10-X:boringcrypto;linux;amd64)" 2
+
+# ESXi: failed login (real)
+# Rule: 140501
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+
+# ESXi: 5 failed logins from one address (real line x5)
+# Rule: 140502
+# Session: 140502
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14314 : Cannot login baduser@192.0.2.10
+
+# ESXi: vCenter agent login (real)
+# Rule: 140504
+2026-12-11T17:18:51.745Z esxi01.example.com Hostd[1050514]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14317 : User vpxuser@127.0.0.1 logged in as VMware-client/8.0.3
+
+# ESXi: vCenter agent logout, no specific rule (real)
+# Rule: 140500
+2026-12-11T17:13:51.808Z esxi01.example.com Hostd[1050533]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000 user=vpxuser] Event 14316 : User vpxuser@127.0.0.1 logged out (login time: Friday, 11 December, 2026 05:13:51 PM, number of API invocations: 1, user agent: VMware-client/8.0.3)
+
+# ESXi: admin login (real line, user and address changed)
+# Rule: 140503
+2026-12-11T17:18:51.745Z esxi01.example.com Hostd[1050514]: [Originator@6876 sub=Vimsvc.ha-eventmgr opID=a1b2c3d4 sid=52000000] Event 14317 : User root@192.0.2.10 logged in as VMware-client/8.0.3
+
+# ESXi: guest operation authentication failed (real)
+# Rule: 140505
+2026-12-11T16:54:58.765Z esxi01.example.com Hostd[1050499]: [Originator@6876 sub=Vimsvc.ha-eventmgr] Event 13936 : Guest operation authentication failed for operation Create Temporary Directory on Virtual machine vm-proxy01.
+
+# ESXi: guest operation Start Program (real)
+# Rule: 140506
+2026-12-11T17:01:30.178Z esxi01.example.com Hostd[1050521]: [Originator@6876 sub=Vimsvc.ha-eventmgr] Event 14287 : Guest operation Start Program performed on Virtual machine vm-jump01.
+
+# ESXi: VM unregistered from host, vMotion source (real)
+# Rule: 140507
+2026-12-11T16:31:13.243Z esxi01.example.com Hostd[1050515]: [Originator@6876 sub=Vimsvc.ha-eventmgr] Event 13900 : Removed vm-app01 on esxi01.example.com from ha-datacenter
+
+# ESXi vobd: remote syslog stopped (real)
+# Rule: 140559
+2026-12-11T13:35:17.177Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.problem.vmsyslogd.remote.failure] The host "192.0.2.8:514" has become unreachable.  Remote logging to this host has stopped.
+
+# ESXi vobd: lower-layer vob.* copy, archived only (real)
+# Rule: 140550
+2026-12-11T13:35:16.502Z esxi03.example.com vobd[1048885]:  [GenericCorrelator] 1790898804064us: [vob.user.vmsyslogd.remote.failure] The host "192.0.2.8:514" has become unreachable. Remote logging to this host has stopped.
+
+# ESXi vobd: duplicate copy sent to hostd, absorbed (real)
+# Rule: 140563
+2026-12-11T13:35:17.177Z esxi01.example.com vobd[1048888]:  The event ([esx.problem.vmsyslogd.remote.failure] The host "192.0.2.8:514" has become unreachable.  Remote logging to this host has stopped.) was sent immediately to hostd;
+
+# ESXi vobd: esx.audit.ssh.enabled (synthetic: documented ID, real line structure)
+# Rule: 140551
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.ssh.enabled] SSH access has been enabled.
+
+# ESXi vobd: esx.audit.shell.enabled (synthetic: documented ID, real line structure)
+# Rule: 140552
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.shell.enabled] The ESXi command line shell has been enabled.
+
+# ESXi vobd: esx.audit.lockdownmode.disabled (synthetic: documented ID, real line structure)
+# Rule: 140553
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.lockdownmode.disabled] Administrator access to the host has been enabled, lockdown mode has been disabled.
+
+# ESXi vobd: esx.audit.account.locked (synthetic: documented ID, real line structure)
+# Rule: 140554
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.account.locked] Remote access for ESXi local user account 'root' has been locked for 900 seconds after 5 failed login attempts.
+
+# ESXi vobd: esx.audit.account.loginfailures (synthetic: documented ID, real line structure)
+# Rule: 140555
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.account.loginfailures] Multiple remote login failures detected for ESXi local user account 'root'.
+
+# ESXi vobd: esx.audit.esximage.install.novalidation (synthetic: documented ID, real line structure)
+# Rule: 140556
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.esximage.install.novalidation] Attempting to install an image profile with validation disabled.
+
+# ESXi vobd: esx.audit.esximage.hostacceptance.changed (synthetic: documented ID, real line structure)
+# Rule: 140557
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.esximage.hostacceptance.changed] Host acceptance level changed from PartnerSupported to CommunitySupported
+
+# ESXi vobd: esx.audit.net.firewall.disabled (synthetic: documented ID, real line structure)
+# Rule: 140558
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.net.firewall.disabled] Firewall has been disabled.
+
+# ESXi vobd: esx.audit.ssh.session.opened (synthetic: documented ID, real line structure)
+# Rule: 140560
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.ssh.session.opened] SSH session was opened for 'root@192.0.2.10'.
+
+# ESXi vobd: esx.audit.dcui.login.passwd.changed (synthetic: documented ID, real line structure)
+# Rule: 140561
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.dcui.login.passwd.changed] Login password for user root has been changed.
+
+# ESXi vobd: esx.audit.host.stop.reboot (synthetic: documented ID, real line structure)
+# Rule: 140562
+2026-12-11T17:20:00.000Z esxi01.example.com vobd[1048888]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.host.stop.reboot] The host is being rebooted through the vSphere API.
+
+# ESXi shell command (synthetic: documented shell.log format)
+# Rule: 140600
+2026-12-11T17:20:00.000Z esxi01.example.com shell[2101234]: [root]: esxcli network firewall set --enabled false

@@ -1,0 +1,398 @@
+<!--
+  vsphere8_rules.xml - Wazuh rules for vCenter Server 8 and ESXi 8.
+  Needs vsphere8_decoders.xml. Rule IDs 140000-140999 are reserved for vSphere 8
+  (vCenter 140000-140499, ESXi 140500-140999); vSphere 9 uses its own range.
+
+  Levels: 0 = archived only, 2 = archived (below the default alert level 3),
+  3-6 = alert, 8+ = security-relevant change, 10+ = likely attack, 12 = email by default.
+  Field matches use type="pcre2" with ^...$ anchors: Wazuh field matching is a regex
+  search, so an unanchored value would also match longer values containing it.
+-->
+
+<group name="vsphere,vcenter,">
+
+  <!-- ================================================================
+       vCenter 8: vpxd events
+       ================================================================ -->
+
+  <rule id="140000" level="0">
+    <decoded_as>vcenter8-event</decoded_as>
+    <description>vCenter: $(vc_event_type)</description>
+  </rule>
+
+  <rule id="140001" level="3">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.UserLoginSessionEvent$</field>
+    <description>vCenter: $(srcuser) logged in from $(srcip)</description>
+    <group>authentication_success,</group>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- vCenter's own solution users log in all day; keep them out of alerts -->
+  <rule id="140002" level="0">
+    <if_sid>140001</if_sid>
+    <user>vpxd-extension-|vmware-vsm-|machine-|vsphere-webclient-|vpxd-</user>
+    <description>vCenter: solution user $(srcuser) logged in - routine</description>
+  </rule>
+
+  <rule id="140003" level="0">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.UserLogoutSessionEvent$</field>
+    <description>vCenter: $(srcuser) logged out</description>
+  </rule>
+
+  <!-- Failed SDK/SOAP login, to vCenter or (relayed by vCenter) to a managed host -->
+  <rule id="140004" level="5">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.BadUsernameSessionEvent$</field>
+    <description>vCenter: failed login for $(srcuser) from $(srcip)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140005" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>140004</if_matched_sid>
+    <same_srcip />
+    <description>vCenter: 5+ failed logins in 2 minutes from $(srcip) - possible brute force</description>
+    <group>authentication_failures,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- Who can do what: permissions, roles, local host accounts -->
+  <rule id="140006" level="8">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.(?:Permission(?:Added|Removed|Updated)|Role(?:Added|Removed|Updated)|Account(?:Created|Removed|Updated))Event$</field>
+    <description>vCenter: $(vc_event_type) by $(srcuser): $(vc_message)</description>
+    <group>policy_changed,</group>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="140007" level="5">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.AlarmStatusChangedEvent$</field>
+    <field name="vc_message" type="pcre2">to Red$</field>
+    <description>vCenter: $(vc_message)</description>
+  </rule>
+
+  <rule id="140008" level="5">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.VmRemovedEvent$</field>
+    <description>vCenter: VM removed by $(srcuser): $(vc_message)</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+
+  <rule id="140009" level="3">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.Vm(?:Created|Cloned|Registered|Deployed)Event$</field>
+    <description>vCenter: $(vc_event_type) by $(srcuser): $(vc_message)</description>
+  </rule>
+
+  <rule id="140010" level="3">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.VmPoweredOffEvent$</field>
+    <description>vCenter: VM powered off by $(srcuser): $(vc_message)</description>
+  </rule>
+
+  <!-- Mass power-off or deletion: what ransomware does before encrypting datastores -->
+  <rule id="140011" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>140010</if_matched_sid>
+    <description>vCenter: 5+ VMs powered off in 5 minutes</description>
+    <mitre><id>T1529</id></mitre>
+  </rule>
+
+  <rule id="140012" level="12" frequency="5" timeframe="600">
+    <if_matched_sid>140008</if_matched_sid>
+    <description>vCenter: 5+ VMs removed in 10 minutes</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+
+  <rule id="140013" level="7">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.(?:HostConnectionLost|HostShutdown|HostRemoved)Event$</field>
+    <description>vCenter: $(vc_event_type): $(vc_message)</description>
+  </rule>
+
+  <rule id="140014" level="3">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.(?:EnteredMaintenanceMode|ExitMaintenanceMode)Event$</field>
+    <description>vCenter: $(vc_message)</description>
+  </rule>
+
+  <!-- NFC copies (backup products, OVF export, datastore browser downloads) -->
+  <rule id="140015" level="2">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.EventEx$</field>
+    <field name="vc_message" type="pcre2">^NFC operation </field>
+    <description>vCenter: NFC operation from $(srcip): $(vc_message)</description>
+  </rule>
+
+  <rule id="140016" level="2">
+    <if_sid>140000</if_sid>
+    <field name="vc_event_type" type="pcre2">^vim\.event\.GeneralUserEvent$</field>
+    <description>vCenter: user-logged event by $(srcuser): $(vc_message)</description>
+  </rule>
+
+  <!-- ================================================================
+       vCenter 8: SSO audit events
+       ================================================================ -->
+
+  <rule id="140100" level="0">
+    <decoded_as>vcenter8-sso</decoded_as>
+    <description>vCenter SSO: $(vc_sso_event_id)</description>
+  </rule>
+
+  <rule id="140101" level="5">
+    <if_sid>140100</if_sid>
+    <field name="vc_sso_event_id" type="pcre2">^USER_NAME_PWD_AUTH_FAILED$</field>
+    <description>vCenter SSO: failed login for $(srcuser)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140102" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>140101</if_matched_sid>
+    <same_srcuser />
+    <description>vCenter SSO: 5+ failed logins in 2 minutes for $(srcuser) - possible password guessing</description>
+    <group>authentication_failures,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140103" level="3">
+    <if_sid>140100</if_sid>
+    <field name="vc_sso_level" type="pcre2">^ERROR$</field>
+    <description>vCenter SSO: $(vc_sso_event_id): $(vc_message)</description>
+  </rule>
+
+  <!-- ================================================================
+       vCenter 8: REST API access log
+       ================================================================ -->
+
+  <!-- vapi-endpoint-access lines are claimed by Wazuh's stock web-accesslog
+       decoder (stock decoders load first and its prematch swallows the RFC 5424
+       header), so these rules build on stock rule 31101 (web 4xx). That decoder
+       puts the syslog timestamp in srcip, so the client address is only in
+       full_log and the brute-force rule groups by vCenter (location) instead. -->
+
+  <rule id="140151" level="5">
+    <if_sid>31101</if_sid>
+    <match> vapi-endpoint-access </match>
+    <url>^/api/session$</url>
+    <id>^401$</id>
+    <description>vCenter REST: failed API login (client address in full_log)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- Other REST 4xx (expired sessions, missing objects) are routine for vCenter.
+       Wazuh evaluates this level-0 sibling before 140151 whatever the file order,
+       so it has to exclude the login URL itself. -->
+  <rule id="140153" level="0">
+    <if_sid>31101</if_sid>
+    <match> vapi-endpoint-access </match>
+    <url negate="yes">^/api/session$</url>
+    <description>vCenter REST: client error - routine</description>
+  </rule>
+
+  <!-- Stock 31530 alerts on every POST; vCenter's own services POST all day -->
+  <rule id="140154" level="0">
+    <if_sid>31530</if_sid>
+    <match> vapi-endpoint-access </match>
+    <description>vCenter REST: POST request - routine</description>
+  </rule>
+
+  <rule id="140152" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>140151</if_matched_sid>
+    <same_location />
+    <description>vCenter REST: 5+ failed API logins in 2 minutes on one vCenter - possible brute force</description>
+    <group>authentication_failures,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+</group>
+
+<group name="vsphere,esxi,">
+
+  <!-- ================================================================
+       ESXi 8: hostd events
+       ================================================================ -->
+
+  <rule id="140500" level="0">
+    <decoded_as>esxi8-hostd-event</decoded_as>
+    <description>ESXi: $(esxi_message)</description>
+  </rule>
+
+  <rule id="140501" level="5">
+    <if_sid>140500</if_sid>
+    <field name="esxi_message" type="pcre2">^Cannot login </field>
+    <description>ESXi: failed login for $(srcuser) from $(srcip)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140502" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>140501</if_matched_sid>
+    <same_srcip />
+    <description>ESXi: 5+ failed logins in 2 minutes from $(srcip) - possible brute force</description>
+    <group>authentication_failures,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140503" level="3">
+    <if_sid>140500</if_sid>
+    <field name="esxi_message" type="pcre2">^User \S+ logged in</field>
+    <description>ESXi: $(srcuser) logged in from $(srcip)</description>
+    <group>authentication_success,</group>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- vpxuser is vCenter's own account on its managed hosts -->
+  <rule id="140504" level="0">
+    <if_sid>140503</if_sid>
+    <user>^vpxuser$</user>
+    <description>ESXi: vCenter agent (vpxuser) logged in - routine</description>
+  </rule>
+
+  <rule id="140505" level="5">
+    <if_sid>140500</if_sid>
+    <field name="esxi_message" type="pcre2">^Guest operation authentication failed</field>
+    <description>ESXi: $(esxi_message)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- Guest operations run programs inside VMs through VMware Tools, with no
+       network path to the guest. Backup products use them for application-aware
+       processing on every job, so this is archived (level 2) rather than alerted;
+       attackers who hold vCenter credentials use them too. Raise the level in a
+       local rule if nothing in your environment should be doing this. -->
+  <rule id="140506" level="2">
+    <if_sid>140500</if_sid>
+    <field name="esxi_message" type="pcre2">^Guest operation Start Program performed</field>
+    <description>ESXi: $(esxi_message)</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+
+  <!-- Logged on the source host of every vMotion as well as on deletion; the
+       deletion signal is vCenter's VmRemovedEvent (140008) -->
+  <rule id="140507" level="0">
+    <if_sid>140500</if_sid>
+    <field name="esxi_message" type="pcre2">^Removed \S+ on \S+ from </field>
+    <description>ESXi: VM unregistered from host: $(esxi_message)</description>
+  </rule>
+
+  <!-- ================================================================
+       ESXi 8: vobd events (stable IDs)
+       ================================================================ -->
+
+  <!-- vob.* IDs (GenericCorrelator) are the lower-layer copies of esx.* events
+       and stay at this level -->
+  <rule id="140550" level="0">
+    <decoded_as>esxi8-vobd</decoded_as>
+    <description>ESXi vobd: $(esxi_vob_id)</description>
+  </rule>
+
+  <rule id="140551" level="8">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.ssh\.enabled$</field>
+    <description>ESXi: SSH enabled</description>
+    <mitre><id>T1021.004</id></mitre>
+  </rule>
+
+  <rule id="140552" level="8">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.shell\.enabled$</field>
+    <description>ESXi: ESXi Shell enabled</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+
+  <rule id="140553" level="8">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.lockdownmode\.(?:disabled|exceptions\.changed)$</field>
+    <description>ESXi: lockdown mode weakened ($(esxi_vob_id))</description>
+    <mitre><id>T1562</id></mitre>
+  </rule>
+
+  <rule id="140554" level="10">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.account\.locked$</field>
+    <description>ESXi: account locked after failed logins: $(esxi_message)</description>
+    <group>authentication_failures,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="140555" level="5">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.account\.loginfailures$</field>
+    <description>ESXi: repeated login failures: $(esxi_message)</description>
+    <group>authentication_failed,</group>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- Unsigned VIBs are how ESXi backdoors (VirtualPITA/VirtualPIE) get installed -->
+  <rule id="140556" level="12">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.esximage\.install\.novalidation$</field>
+    <description>ESXi: software installed without signature validation: $(esxi_message)</description>
+    <mitre><id>T1547</id></mitre>
+  </rule>
+
+  <rule id="140557" level="10">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.esximage\.hostacceptance\.changed$</field>
+    <description>ESXi: host image acceptance level changed: $(esxi_message)</description>
+    <mitre><id>T1562</id></mitre>
+  </rule>
+
+  <rule id="140558" level="10">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.net\.firewall\.disabled$</field>
+    <description>ESXi: host firewall disabled</description>
+    <mitre><id>T1562.004</id></mitre>
+  </rule>
+
+  <!-- Remote logging stopped: an outage, or someone silencing the host -->
+  <rule id="140559" level="7">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.problem\.vmsyslogd\.remote\.failure$</field>
+    <description>ESXi: remote syslog stopped: $(esxi_message)</description>
+    <mitre><id>T1562.008</id></mitre>
+  </rule>
+
+  <rule id="140560" level="5">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.ssh\.session\.opened$</field>
+    <description>ESXi: SSH session opened: $(esxi_message)</description>
+    <mitre><id>T1021.004</id></mitre>
+  </rule>
+
+  <rule id="140561" level="8">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.dcui\.login\.passwd\.changed$</field>
+    <description>ESXi: root password changed at the console</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="140562" level="5">
+    <if_sid>140550</if_sid>
+    <field name="esxi_vob_id" type="pcre2">^esx\.audit\.host\.stop\.(?:reboot|shutdown)$</field>
+    <description>ESXi: host $(esxi_vob_id)</description>
+  </rule>
+
+  <!-- vobd's second copy of each event; without this the stock generic rules
+       (1002 and friends) alert on words like "unreachable" a second time -->
+  <rule id="140563" level="0">
+    <decoded_as>esxi8-vobd-copy</decoded_as>
+    <description>ESXi vobd: duplicate copy of $(esxi_vob_id) - counted once</description>
+  </rule>
+
+  <!-- ================================================================
+       ESXi 8: shell commands
+       ================================================================ -->
+
+  <rule id="140600" level="3">
+    <decoded_as>esxi8-shell</decoded_as>
+    <description>ESXi shell: $(srcuser) ran: $(esxi_command)</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+
+</group>

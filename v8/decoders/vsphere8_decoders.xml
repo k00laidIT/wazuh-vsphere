@@ -1,0 +1,153 @@
+<!--
+  vsphere8_decoders.xml - Wazuh decoders for vCenter Server 8 and ESXi 8 syslog.
+  Verified with wazuh-logtest on Wazuh 4.14.11 against vCenter 8.0 and ESXi 8.0.3.
+  vSphere 9 changes log formats; it gets its own directory and rule-ID range.
+
+  How the lines arrive (same through Wazuh's own syslog listener or an rsyslog/syslog-ng
+  file read with log_format syslog):
+
+  vCenter sends RFC 5424, which Wazuh's pre-decoder doesn't parse, so there is no
+  program name and these decoders match the raw line:
+    1 2026-12-11T12:13:41.070591-05:00 vcsa01 vpxd 6119 - -  Event [369608] [1-1] [...] ...
+    ^ ver ^ timestamp                  ^host  ^app ^procid ^msgid ^structured-data
+
+  ESXi sends an RFC 3164-style line that Wazuh does pre-decode, so ESXi decoders key on
+  the program name (Hostd, vobd, shell):
+    2026-12-11T17:13:46.458Z esxi01.example.com Hostd[1050520]: [Originator@6876 ...] Event 14314 : ...
+
+  Sibling decoders share one name on purpose: among children with different names Wazuh
+  stops at the first one that matches, while same-named siblings all run.
+-->
+
+<!-- ==================================================================
+     vCenter 8: vpxd event stream (the vCenter event log, one event per line)
+     Event [key] [part-of-parts] [time] [type] [severity] [user] [datacenter] [chain] [message]
+     Long messages are split into parts ([1-2], [2-2]); only part 1 is decoded.
+     ================================================================== -->
+
+<decoder name="vcenter8-event">
+  <prematch type="pcre2">^1 \S+ \S+ vpxd \S+ \S+ \S+\s+Event \[\d+\] \[1-\d+\] </prematch>
+</decoder>
+
+<decoder name="vcenter8-event-fields">
+  <parent>vcenter8-event</parent>
+  <regex type="pcre2">Event \[(\d+)\] \[1-\d+\] \[([^\]]+)\] \[([^\]]+)\] \[([a-z]+)\] \[([^\]]*)\] \[([^\]]*)\] \[\d+\] \[(.*?)\]?\s*$</regex>
+  <order>vc_event_key, vc_event_time, vc_event_type, vc_event_severity, srcuser, vc_datacenter, vc_message</order>
+</decoder>
+
+<!-- Client address in login/logout and failed-login messages:
+     "User VSPHERE.LOCAL\admin@192.0.2.10 logged in as ...", "Cannot login user@192.0.2.10" -->
+<decoder name="vcenter8-event-fields">
+  <parent>vcenter8-event</parent>
+  <regex type="pcre2">(?:Cannot login |User )\S+@((?:\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]+:[0-9a-fA-F:]*)(?:\]| logged )</regex>
+  <order>srcip</order>
+</decoder>
+
+<!-- NFC (file copy) operations: "... was initiated from '192.0.2.31' ..." -->
+<decoder name="vcenter8-event-fields">
+  <parent>vcenter8-event</parent>
+  <regex type="pcre2">initiated from '([^']+)'</regex>
+  <order>srcip</order>
+</decoder>
+
+<!-- ==================================================================
+     vCenter 8: SSO (VMware Identity Server) audit events
+     ... [com.vmware.identity.diagnostics.VmEventAppender] EventLog: source=[...],
+     tenant=[...], eventid=[USER_NAME_PWD_AUTH_FAILED], level=[ERROR], category=[...],
+     text=[Failed to authenticate principal [user@domain]. Login failed], ...
+     No client address here; the REST login's address is in vapi-endpoint-access.
+     ================================================================== -->
+
+<decoder name="vcenter8-sso">
+  <prematch type="pcre2">^1 \S+ \S+ sso-identity-sts \S+ \S+ \S+\s+.*\[com\.vmware\.identity\.diagnostics\.VmEventAppender\] EventLog: </prematch>
+</decoder>
+
+<decoder name="vcenter8-sso-fields">
+  <parent>vcenter8-sso</parent>
+  <regex type="pcre2">tenant=\[([^\]]*)\], eventid=\[([A-Z0-9_]+)\], level=\[([A-Z]+)\], category=\[([A-Z0-9_]+)\]</regex>
+  <order>vc_sso_tenant, vc_sso_event_id, vc_sso_level, vc_sso_category</order>
+</decoder>
+
+<decoder name="vcenter8-sso-fields">
+  <parent>vcenter8-sso</parent>
+  <regex type="pcre2">text=\[(.*?)\], detailText=</regex>
+  <order>vc_message</order>
+</decoder>
+
+<decoder name="vcenter8-sso-fields">
+  <parent>vcenter8-sso</parent>
+  <regex type="pcre2">principal \[([^\]]+)\]</regex>
+  <order>srcuser</order>
+</decoder>
+
+<!-- vCenter 8 vAPI endpoint access log (REST API): no decoder here. Wazuh's stock
+     web-accesslog decoder loads first and claims these lines; the rules build on
+     its fields instead (see vsphere8_rules.xml, 140151). -->
+
+<!-- ==================================================================
+     ESXi 8: hostd events (the host's event log)
+     Hostd[pid]: [Originator@6876 sub=Vimsvc.ha-eventmgr ...] Event 14314 : Cannot login root@192.0.2.10
+     ================================================================== -->
+
+<decoder name="esxi8-hostd-event">
+  <program_name>^Hostd$</program_name>
+  <prematch type="pcre2">\] Event \d+ : </prematch>
+</decoder>
+
+<decoder name="esxi8-hostd-event-fields">
+  <parent>esxi8-hostd-event</parent>
+  <regex type="pcre2">\] Event (\d+) : (.*)$</regex>
+  <order>esxi_event_num, esxi_message</order>
+</decoder>
+
+<decoder name="esxi8-hostd-event-fields">
+  <parent>esxi8-hostd-event</parent>
+  <regex type="pcre2">\] Event \d+ : (?:Cannot login |User )(\S+)@((?:\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]+:[0-9a-fA-F:]*)</regex>
+  <order>srcuser, srcip</order>
+</decoder>
+
+<!-- ==================================================================
+     ESXi 8: vobd (VMkernel observations), with stable event IDs
+     vobd[pid]:  [UserLevelCorrelator] 1794652234516us: [esx.audit.ssh.enabled] SSH access has been enabled.
+     vobd logs each event twice. The second copy ("The event ([...]) was sent immediately
+     to hostd") gets its own decoder so a level-0 rule can absorb it and each event
+     counts once.
+     ================================================================== -->
+
+<decoder name="esxi8-vobd">
+  <program_name>^vobd$</program_name>
+  <prematch type="pcre2">\[\w+Correlator\] \d+us: \[</prematch>
+</decoder>
+
+<decoder name="esxi8-vobd-fields">
+  <parent>esxi8-vobd</parent>
+  <regex type="pcre2">\[\w+Correlator\] \d+us: \[([^\]]+)\] ?(.*)$</regex>
+  <order>esxi_vob_id, esxi_message</order>
+</decoder>
+
+<decoder name="esxi8-vobd-copy">
+  <program_name>^vobd$</program_name>
+  <prematch type="pcre2">^\s*The event \(\[</prematch>
+</decoder>
+
+<decoder name="esxi8-vobd-copy-fields">
+  <parent>esxi8-vobd-copy</parent>
+  <regex type="pcre2">^\s*The event \(\[([^\]]+)\]</regex>
+  <order>esxi_vob_id</order>
+</decoder>
+
+<!-- ==================================================================
+     ESXi 8: ESXi Shell / SSH command log (shell.log)
+     shell[pid]: [root]: esxcli network firewall set --enabled false
+     ================================================================== -->
+
+<decoder name="esxi8-shell">
+  <program_name>^shell$</program_name>
+  <prematch type="pcre2">^\[[^\]]+\]: </prematch>
+</decoder>
+
+<decoder name="esxi8-shell-fields">
+  <parent>esxi8-shell</parent>
+  <regex type="pcre2">^\[([^\]]+)\]: (.*)$</regex>
+  <order>srcuser, esxi_command</order>
+</decoder>
